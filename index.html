@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>CyberGuard SOC</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0d14;--surface:#0f1420;--surface2:#141926;--surface3:#1a2132;
+  --border:#1f2d45;--border2:#243352;
+  --text:#c9d6f0;--text2:#7a8fba;--text3:#4a5a80;
+  --accent:#3b82f6;--accent2:#1d4ed8;
+  --green:#22c55e;--yellow:#eab308;--orange:#f97316;
+  --red:#ef4444;--purple:#a855f7;--cyan:#06b6d4;
+  --font-mono:'JetBrains Mono',monospace;--font-sans:'Inter',sans-serif;--radius:8px;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:14px;line-height:1.5;overflow-x:hidden}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+#app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:56px 1fr;min-height:100vh}
+#topbar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--purple));border-radius:7px;display:flex;align-items:center;justify-content:center}
+.logo-icon svg{width:18px;height:18px;fill:#fff}
+.topbar-right{display:flex;align-items:center;gap:16px}
+.sys-badge{display:flex;align-items:center;gap:6px;padding:4px 12px;border:1px solid var(--border2);border-radius:100px;font-size:12px;color:var(--text2)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.dot.red{background:var(--red)}
+.dot.pulse{animation:pulse-dot 1.4s ease-in-out infinite}
+@keyframes pulse-dot{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.6)}50%{box-shadow:0 0 0 6px rgba(34,197,94,0)}}
+#clock{font-family:var(--font-mono);font-size:12px;color:var(--text2)}
+#sidebar{background:var(--surface);border-right:1px solid var(--border);padding:16px 0;display:flex;flex-direction:column;gap:2px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 18px;margin:0 8px;border-radius:var(--radius);cursor:pointer;color:var(--text2);font-size:13px;font-weight:500;transition:all .18s;border:1px solid transparent;user-select:none}
+.nav-item svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.nav-item:hover{background:var(--surface3);color:var(--text)}
+.nav-item.active{background:rgba(59,130,246,.12);color:var(--accent);border-color:rgba(59,130,246,.25)}
+.nav-section-label{padding:10px 18px 4px;font-size:10px;font-weight:600;color:var(--text3);letter-spacing:.12em;text-transform:uppercase}
+.badge-count{margin-left:auto;background:var(--red);color:#fff;border-radius:100px;font-size:10px;padding:1px 6px;font-weight:600;min-width:18px;text-align:center}
+#main{padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:24px}
+.page{display:none;flex-direction:column;gap:24px}
+.page.active{display:flex}
+.page-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.page-title{font-size:18px;font-weight:700}
+.page-sub{color:var(--text2);font-size:12px;margin-top:2px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+.card-title{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.1em;margin-bottom:14px}
+.card-grid{display:grid;gap:16px}
+.card-grid-4{grid-template-columns:repeat(4,1fr)}
+.card-grid-3{grid-template-columns:repeat(3,1fr)}
+.card-grid-2{grid-template-columns:repeat(2,1fr)}
+@media(max-width:1200px){.card-grid-4{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){.card-grid-4,.card-grid-3,.card-grid-2{grid-template-columns:1fr}}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;display:flex;flex-direction:column;gap:8px}
+.stat-label{font-size:11px;color:var(--text2);font-weight:500;text-transform:uppercase;letter-spacing:.08em}
+.stat-value{font-size:28px;font-weight:700;font-family:var(--font-mono);line-height:1}
+.stat-value.green{color:var(--green)}.stat-value.red{color:var(--red)}.stat-value.blue{color:var(--accent)}.stat-value.yellow{color:var(--yellow)}.stat-value.purple{color:var(--purple)}
+.stat-meta{font-size:11px;color:var(--text3)}
+.stat-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.stat-icon svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon-blue{background:rgba(59,130,246,.18)}.icon-green{background:rgba(34,197,94,.18)}.icon-red{background:rgba(239,68,68,.18)}.icon-yellow{background:rgba(234,179,8,.18)}.icon-purple{background:rgba(168,85,247,.18)}
+.sev-bar{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.sev-bar-label{width:60px;font-size:11px;color:var(--text2)}
+.sev-bar-track{flex:1;height:6px;background:var(--surface3);border-radius:3px;overflow:hidden}
+.sev-bar-fill{height:100%;border-radius:3px;transition:width .6s ease}
+.fill-low{background:var(--yellow)}.fill-medium{background:var(--orange)}.fill-high{background:var(--red)}.fill-critical{background:var(--purple)}
+.alert-list{display:flex;flex-direction:column;gap:8px;max-height:480px;overflow-y:auto;padding-right:4px}
+.alert-item{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;align-items:flex-start;gap:14px;cursor:pointer}
+.alert-item.sev-critical{border-left:3px solid var(--purple)}.alert-item.sev-high{border-left:3px solid var(--red)}.alert-item.sev-medium{border-left:3px solid var(--orange)}.alert-item.sev-low{border-left:3px solid var(--yellow)}.alert-item.sev-none{border-left:3px solid var(--green)}
+.alert-badge{padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;flex-shrink:0;margin-top:1px}
+.badge-critical{background:rgba(168,85,247,.2);color:var(--purple);border:1px solid rgba(168,85,247,.35)}
+.badge-high{background:rgba(239,68,68,.2);color:var(--red);border:1px solid rgba(239,68,68,.35)}
+.badge-medium{background:rgba(249,115,22,.2);color:var(--orange);border:1px solid rgba(249,115,22,.35)}
+.badge-low{background:rgba(234,179,8,.2);color:var(--yellow);border:1px solid rgba(234,179,8,.35)}
+.badge-none{background:rgba(34,197,94,.2);color:var(--green);border:1px solid rgba(34,197,94,.35)}
+.alert-body{flex:1;min-width:0}
+.alert-type{font-weight:600;font-size:13px;margin-bottom:2px}
+.alert-meta{font-size:11px;color:var(--text2);display:flex;gap:12px;flex-wrap:wrap}
+.alert-ack-btn{background:none;border:1px solid var(--border2);border-radius:5px;color:var(--text2);cursor:pointer;padding:3px 8px;font-size:10px;transition:all .18s;white-space:nowrap;flex-shrink:0}
+.alert-ack-btn:hover{background:var(--surface3);color:var(--text)}
+#feed-strip{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.feed-row{display:flex;align-items:center;gap:10px;padding:7px 12px;background:var(--surface2);border-radius:6px;font-size:12px;animation:slide-in .3s ease}
+@keyframes slide-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.feed-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.dot-red{background:var(--red)}.dot-green{background:var(--green)}.dot-purple{background:var(--purple)}.dot-orange{background:var(--orange)}.dot-yellow{background:var(--yellow)}
+.feed-time{font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-left:auto;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--radius);font-size:13px;font-weight:500;cursor:pointer;border:none;transition:all .18s;font-family:var(--font-sans)}
+.btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:var(--accent2)}
+.btn-danger{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3)}.btn-danger:hover{background:rgba(239,68,68,.25)}
+.btn-ghost{background:var(--surface3);color:var(--text);border:1px solid var(--border2)}.btn-ghost:hover{background:var(--surface2);border-color:var(--accent)}
+.btn-green{background:rgba(34,197,94,.15);color:var(--green);border:1px solid rgba(34,197,94,.3)}.btn-green:hover{background:rgba(34,197,94,.25)}
+.btn-sm{padding:5px 10px;font-size:11px}
+.toggle-wrap{display:flex;align-items:center;gap:10px}
+.toggle{position:relative;width:42px;height:22px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:var(--surface3);border:1px solid var(--border2);border-radius:22px;cursor:pointer;transition:.3s}
+.toggle-slider::before{content:'';position:absolute;left:3px;top:50%;transform:translateY(-50%);width:14px;height:14px;background:var(--text3);border-radius:50%;transition:.3s}
+.toggle input:checked + .toggle-slider{background:rgba(59,130,246,.25);border-color:var(--accent)}
+.toggle input:checked + .toggle-slider::before{background:var(--accent);left:23px}
+.range-wrap{display:flex;flex-direction:column;gap:6px}
+.range-header{display:flex;justify-content:space-between;align-items:center}
+.range-label{font-size:12px;color:var(--text2)}
+.range-val{font-family:var(--font-mono);font-size:13px;color:var(--accent);font-weight:600}
+input[type=range]{width:100%;-webkit-appearance:none;height:5px;border-radius:3px;background:var(--surface3);outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid var(--bg)}
+.table-wrap{overflow-x:auto;max-height:420px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{padding:9px 14px;text-align:left;font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;background:var(--surface2);border-bottom:1px solid var(--border);position:sticky;top:0}
+tbody td{padding:10px 14px;border-bottom:1px solid var(--border)}
+tbody tr:hover td{background:var(--surface2)}
+tbody tr:last-child td{border-bottom:none}
+.progress{height:5px;background:var(--surface3);border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;border-radius:3px;transition:width .5s ease}
+.chart-box{position:relative;height:220px}
+.chart-box-tall{position:relative;height:280px}
+.chart-box-sm{position:relative;height:160px}
+.metric-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)}
+.metric-row:last-child{border:none}
+.metric-name{font-size:12px;color:var(--text)}
+.metric-val{font-family:var(--font-mono);font-size:13px;font-weight:600}
+.metric-val.green{color:var(--green)}
+.ds-pill{padding:4px 10px;border-radius:100px;font-size:11px;font-weight:600;background:rgba(59,130,246,.15);color:var(--accent);border:1px solid rgba(59,130,246,.3);display:inline-flex;align-items:center;gap:5px}
+.upload-zone{border:2px dashed var(--border2);border-radius:var(--radius);padding:40px;text-align:center;cursor:pointer;transition:all .18s;background:var(--surface2)}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--accent);background:rgba(59,130,246,.05)}
+.upload-icon{font-size:32px;margin-bottom:12px;opacity:.5}
+.upload-text{color:var(--text2);font-size:13px}
+#file-input{display:none}
+.arch-flow{display:flex;align-items:center;gap:0;flex-wrap:wrap;margin:12px 0}
+.arch-block{padding:10px 16px;border-radius:var(--radius);font-size:11px;font-weight:600;text-align:center;border:1px solid;white-space:nowrap}
+.arch-arrow{color:var(--text3);padding:0 8px;font-size:18px;flex-shrink:0}
+.arch-input{background:rgba(6,182,212,.12);color:var(--cyan);border-color:rgba(6,182,212,.3)}
+.arch-cnn{background:rgba(59,130,246,.12);color:var(--accent);border-color:rgba(59,130,246,.3)}
+.arch-lstm{background:rgba(168,85,247,.12);color:var(--purple);border-color:rgba(168,85,247,.3)}
+.arch-att{background:rgba(234,179,8,.12);color:var(--yellow);border-color:rgba(234,179,8,.3)}
+.arch-out{background:rgba(34,197,94,.12);color:var(--green);border-color:rgba(34,197,94,.3)}
+#toast{position:fixed;bottom:24px;right:24px;z-index:9999;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:12px 20px;font-size:13px;box-shadow:0 8px 32px rgba(0,0,0,.5);display:none;align-items:center;gap:10px;max-width:320px}
+#toast.show{display:flex;animation:slide-in .3s ease}
+.toast-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.cls-tabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:20px}
+.cls-tab{padding:10px 22px;font-size:13px;font-weight:600;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s;user-select:none}
+.cls-tab:hover{color:var(--text)}
+.cls-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.cls-panel{display:none;flex-direction:column;gap:20px}
+.cls-panel.active{display:flex}
+.kpi-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+@media(max-width:900px){.kpi-strip{grid-template-columns:repeat(3,1fr)}}
+.kpi{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+.kpi-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);margin-bottom:6px}
+.kpi-val{font-size:24px;font-weight:700;font-family:var(--font-mono);line-height:1}
+.kpi-sub{font-size:10px;color:var(--text3);margin-top:4px}
+.atk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.atk-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.atk-card-top{display:flex;align-items:center;justify-content:space-between}
+.atk-name{font-size:12px;font-weight:600;color:var(--text)}
+.atk-count{font-family:var(--font-mono);font-size:18px;font-weight:700}
+.atk-bar-track{height:4px;background:var(--surface3);border-radius:2px;margin-top:2px}
+.atk-bar-fill{height:100%;border-radius:2px;transition:width .6s ease}
+.atk-pct{font-size:10px;color:var(--text2)}
+.conf-bins{display:flex;align-items:flex-end;gap:3px;height:80px;margin-top:8px}
+.conf-bin-wrap{flex:1;position:relative;cursor:default}
+.conf-bin-wrap:hover .conf-tip{display:block}
+.conf-tip{display:none;position:absolute;bottom:105%;left:50%;transform:translateX(-50%);background:var(--surface3);border:1px solid var(--border2);border-radius:4px;padding:3px 7px;font-size:10px;white-space:nowrap;color:var(--text);z-index:10}
+.conf-labels{display:flex;gap:3px;margin-top:4px}
+.conf-bin-label{flex:1;text-align:center;font-size:9px;color:var(--text3)}
+.filter-btn.active{background:rgba(59,130,246,.15);color:var(--accent);border-color:rgba(59,130,246,.3)}
+.ds-tab-btn.active{background:rgba(59,130,246,.15);color:var(--accent);border-color:rgba(59,130,246,.3)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:768px){
+  #app{grid-template-columns:1fr;grid-template-rows:56px auto 1fr}
+  #sidebar{flex-direction:row;overflow-x:auto;padding:8px;gap:4px}
+  .nav-section-label{display:none}
+  #main{padding:16px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<header id="topbar">
+  <div class="logo">
+    <div class="logo-icon"><svg viewBox="0 0 24 24"><path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.35C17.25 22.15 21 17.25 21 12V7z"/></svg></div>
+    CyberGuard SOC
+  </div>
+  <div class="topbar-right">
+    <div class="sys-badge"><span class="dot pulse" id="sys-dot"></span><span id="sys-label">Initializing</span></div>
+    <div class="sys-badge"><svg style="width:12px;height:12px;stroke:var(--text2);fill:none;stroke-width:2" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg> CNN-LSTM-Attention</div>
+    <div id="clock"></div>
+  </div>
+</header>
+
+<nav id="sidebar">
+  <div class="nav-section-label">Monitor</div>
+  <div class="nav-item active" data-page="dashboard">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    Dashboard
+  </div>
+  <div class="nav-item" data-page="alerts">
+    <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+    Alerts <span class="badge-count" id="nav-alert-count">0</span>
+  </div>
+  <div class="nav-item" data-page="analytics">
+    <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    Analytics
+  </div>
+  <div class="nav-section-label" style="margin-top:12px">System</div>
+  <div class="nav-item" data-page="upload">
+    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    Analyse File
+  </div>
+  <div class="nav-item" data-page="model">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+    Model &amp; Datasets
+  </div>
+  <div class="nav-item" data-page="controls">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M18.36 18.36l-1.41-1.41M4.93 4.93l1.41 1.41M5.64 18.36l1.41-1.41M21 12h-2M5 12H3M12 19v2M12 3v2"/></svg>
+    Controls
+  </div>
+</nav>
+
+<main id="main">
+
+  <!-- DASHBOARD -->
+  <div class="page active" id="page-dashboard">
+    <div class="page-header">
+      <div><div class="page-title">Security Operations Center</div><div class="page-sub">Real-time threat intelligence · CNN-LSTM-Attention inference</div></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-green btn-sm" id="dash-start-btn" onclick="startSim()"><svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>Start Monitoring</button>
+        <button class="btn btn-danger btn-sm" id="dash-stop-btn" onclick="stopSim()" style="display:none"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>Stop</button>
+      </div>
+    </div>
+    <div class="card-grid card-grid-4">
+      <div class="stat-card"><div class="stat-icon icon-blue"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div><div class="stat-label">Traffic Analysed</div><div class="stat-value blue" id="s-traffic">0</div><div class="stat-meta">total flow windows</div></div>
+      <div class="stat-card"><div class="stat-icon icon-red"><svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div><div class="stat-label">Threats Detected</div><div class="stat-value red" id="s-threats">0</div><div class="stat-meta">all time</div></div>
+      <div class="stat-card"><div class="stat-icon icon-yellow"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div><div class="stat-label">Active Threats</div><div class="stat-value yellow" id="s-active">0</div><div class="stat-meta">unacknowledged</div></div>
+      <div class="stat-card"><div class="stat-icon icon-green"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="stat-label">Detection Rate</div><div class="stat-value green" id="s-rate">-</div><div class="stat-meta">threats / analysed</div></div>
+    </div>
+    <div class="card-grid card-grid-2">
+      <div class="card">
+        <div class="card-title">Severity Summary</div>
+        <div class="sev-bar"><span class="sev-bar-label">Critical</span><div class="sev-bar-track"><div class="sev-bar-fill fill-critical" id="sev-critical-bar" style="width:0%"></div></div><span id="sev-critical-n">0</span></div>
+        <div class="sev-bar"><span class="sev-bar-label">High</span><div class="sev-bar-track"><div class="sev-bar-fill fill-high" id="sev-high-bar" style="width:0%"></div></div><span id="sev-high-n">0</span></div>
+        <div class="sev-bar"><span class="sev-bar-label">Medium</span><div class="sev-bar-track"><div class="sev-bar-fill fill-medium" id="sev-medium-bar" style="width:0%"></div></div><span id="sev-medium-n">0</span></div>
+        <div class="sev-bar"><span class="sev-bar-label">Low</span><div class="sev-bar-track"><div class="sev-bar-fill fill-low" id="sev-low-bar" style="width:0%"></div></div><span id="sev-low-n">0</span></div>
+        <div style="margin-top:16px"><div class="chart-box-sm"><canvas id="sev-donut"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title" style="display:flex;justify-content:space-between"><span>Live Prediction Feed</span><span style="font-size:10px;color:var(--text3);font-weight:400" id="feed-count">0 events</span></div>
+        <div id="feed-strip"></div>
+      </div>
+    </div>
+    <div class="card"><div class="card-title">Threat Detection Timeline</div><div class="chart-box"><canvas id="timeline-chart"></canvas></div></div>
+  </div>
+
+  <!-- ALERTS -->
+  <div class="page" id="page-alerts">
+    <div class="page-header">
+      <div><div class="page-title">Alert Management</div><div class="page-sub">Live alert stream with confidence scores and severity classification</div></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost btn-sm" onclick="loadAlerts()"><svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-.08-4.04"/></svg>Refresh</button>
+        <button class="btn btn-danger btn-sm" onclick="clearAlerts()"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>Clear All</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-ghost btn-sm filter-btn active" onclick="filterAlerts(this,'all')">All</button>
+      <button class="btn btn-ghost btn-sm filter-btn" onclick="filterAlerts(this,'critical')">Critical</button>
+      <button class="btn btn-ghost btn-sm filter-btn" onclick="filterAlerts(this,'high')">High</button>
+      <button class="btn btn-ghost btn-sm filter-btn" onclick="filterAlerts(this,'medium')">Medium</button>
+      <button class="btn btn-ghost btn-sm filter-btn" onclick="filterAlerts(this,'low')">Low</button>
+    </div>
+    <div class="card">
+      <div class="card-title" id="alert-list-title">Loading...</div>
+      <div class="alert-list" id="alert-list"></div>
+      <div style="margin-top:12px;text-align:center;display:none" id="alert-load-more"><button class="btn btn-ghost btn-sm" onclick="loadMoreAlerts()">Load more</button></div>
+    </div>
+  </div>
+
+  <!-- ANALYTICS -->
+  <div class="page" id="page-analytics">
+    <div class="page-header"><div><div class="page-title">Threat Analytics</div><div class="page-sub">Attack distribution, frequency, and cross-dataset performance</div></div></div>
+    <div class="card-grid card-grid-2">
+      <div class="card"><div class="card-title">Attack Type Distribution</div><div class="chart-box-tall"><canvas id="atk-dist-chart"></canvas></div></div>
+      <div class="card"><div class="card-title">Detection Frequency (per minute)</div><div class="chart-box-tall"><canvas id="freq-chart"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Cross-Dataset Generalization Report</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+        <button class="btn btn-ghost btn-sm ds-tab-btn active" onclick="switchDS(this,'cicids2017')">CICIDS2017</button>
+        <button class="btn btn-ghost btn-sm ds-tab-btn" onclick="switchDS(this,'cicids2018')">CICIDS2018</button>
+        <button class="btn btn-ghost btn-sm ds-tab-btn" onclick="switchDS(this,'gotham2025')">Gotham2025</button>
+      </div>
+      <div id="eval-content"></div>
+    </div>
+  </div>
+
+  <!-- ANALYSE FILE -->
+  <div class="page" id="page-upload">
+    <div class="page-header">
+      <div><div class="page-title">Traffic File Analysis</div><div class="page-sub">Upload a CICIDS CSV to get binary and multi-class classification dashboards</div></div>
+      <button class="btn btn-ghost btn-sm" id="reset-btn" onclick="resetUpload()" style="display:none"><svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-.08-4.04"/></svg>New File</button>
+    </div>
+    <div class="card" id="upload-card">
+      <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()">
+        <div class="upload-icon">📂</div>
+        <div class="upload-text"><strong>Click or drag and drop</strong> a CSV file here</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:6px">CICIDS-format flow feature CSV</div>
+      </div>
+      <input type="file" id="file-input" accept=".csv" onchange="handleFile(event)"/>
+
+      <!-- File info + run button -->
+      <div style="margin-top:14px;display:none" id="file-info-row">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="width:36px;height:36px;background:rgba(59,130,246,.15);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px">📄</div>
+            <div>
+              <div id="upload-fname" style="font-size:13px;color:var(--text);font-weight:600"></div>
+              <div id="upload-fsize" style="font-size:11px;color:var(--text3);margin-top:1px"></div>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-sm" id="run-btn" onclick="runPredict()">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Run Inference
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress section — shown during upload -->
+      <div id="progress-section" style="display:none">
+        <!-- Stage label -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div id="prog-spinner" style="width:14px;height:14px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite"></div>
+            <span id="prog-stage" style="font-size:13px;font-weight:600;color:var(--text)">Uploading file...</span>
+          </div>
+          <span id="prog-pct" style="font-family:var(--font-mono);font-size:14px;font-weight:700;color:var(--accent)">0%</span>
+        </div>
+
+        <!-- Main progress bar -->
+        <div style="height:10px;background:var(--surface3);border-radius:6px;overflow:hidden;margin-bottom:10px">
+          <div id="prog-bar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--purple));border-radius:6px;transition:width .3s ease"></div>
+        </div>
+
+        <!-- Stats row -->
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px">
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 10px">
+            <div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px">Uploaded</div>
+            <div id="prog-loaded" style="font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--text)">0 KB</div>
+          </div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 10px">
+            <div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px">Total</div>
+            <div id="prog-total" style="font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--text)">0 KB</div>
+          </div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 10px">
+            <div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px">Speed</div>
+            <div id="prog-speed" style="font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--green)">-- KB/s</div>
+          </div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 10px">
+            <div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px">ETA</div>
+            <div id="prog-eta" style="font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--yellow)">--</div>
+          </div>
+        </div>
+
+        <!-- Elapsed time -->
+        <div style="font-size:11px;color:var(--text3);text-align:right" id="prog-elapsed">Elapsed: 0s</div>
+      </div>
+    </div>
+
+    <div id="upload-results" style="display:none">
+      <div class="cls-tabs">
+        <div class="cls-tab active" id="tab-binary" onclick="switchClsTab('binary')">&#9679; Binary Classification</div>
+        <div class="cls-tab" id="tab-multi" onclick="switchClsTab('multi')">&#9632; Multi-Class Classification</div>
+      </div>
+
+      <!-- BINARY PANEL -->
+      <div class="cls-panel active" id="cls-panel-binary">
+        <div class="kpi-strip">
+          <div class="kpi"><div class="kpi-label">Total Samples</div><div class="kpi-val" style="color:var(--accent)" id="bin-total">-</div><div class="kpi-sub">individual rows</div></div>
+          <div class="kpi"><div class="kpi-label">Normal Traffic</div><div class="kpi-val" style="color:var(--green)" id="bin-normal">-</div><div class="kpi-sub" id="bin-normal-pct">-</div></div>
+          <div class="kpi"><div class="kpi-label">Attacks Detected</div><div class="kpi-val" style="color:var(--red)" id="bin-attack">-</div><div class="kpi-sub" id="bin-attack-pct">-</div></div>
+          <div class="kpi"><div class="kpi-label">Avg Confidence</div><div class="kpi-val" style="color:var(--yellow)" id="bin-conf">-</div><div class="kpi-sub">model certainty</div></div>
+          <div class="kpi"><div class="kpi-label">High Risk</div><div class="kpi-val" style="color:var(--purple)" id="bin-highrisk">-</div><div class="kpi-sub">conf 95%+</div></div>
+        </div>
+        <div class="card-grid card-grid-3">
+          <div class="card" style="display:flex;flex-direction:column;align-items:center">
+            <div class="card-title" style="width:100%">Normal vs Attack</div>
+            <div style="position:relative;height:200px;width:200px;margin-top:8px">
+              <canvas id="bin-donut-chart"></canvas>
+              <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none">
+                <div id="bin-donut-pct" style="font-family:var(--font-mono);font-size:22px;font-weight:700;color:var(--red)">-</div>
+                <div style="font-size:10px;color:var(--text2)">attack rate</div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Confidence Distribution</div>
+            <div class="conf-bins" id="bin-conf-hist"></div>
+            <div class="conf-labels" id="bin-conf-labels"></div>
+            <div style="margin-top:10px;display:flex;gap:14px;flex-wrap:wrap">
+              <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)"><div style="width:10px;height:10px;border-radius:2px;background:var(--red)"></div>Attack</div>
+              <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)"><div style="width:10px;height:10px;border-radius:2px;background:var(--green)"></div>Normal</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Severity Breakdown</div>
+            <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px">
+              <div><div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--purple);font-weight:600">HIGH RISK</span><span id="sv-high-v" style="font-family:var(--font-mono)">0</span></div><div class="atk-bar-track"><div class="atk-bar-fill" id="sv-high-b" style="background:var(--purple);width:0%"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--orange);font-weight:600">MEDIUM RISK</span><span id="sv-med-v" style="font-family:var(--font-mono)">0</span></div><div class="atk-bar-track"><div class="atk-bar-fill" id="sv-med-b" style="background:var(--orange);width:0%"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--yellow);font-weight:600">LOW RISK</span><span id="sv-low-v" style="font-family:var(--font-mono)">0</span></div><div class="atk-bar-track"><div class="atk-bar-fill" id="sv-low-b" style="background:var(--yellow);width:0%"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--green);font-weight:600">NORMAL</span><span id="sv-norm-v" style="font-family:var(--font-mono)">0</span></div><div class="atk-bar-track"><div class="atk-bar-fill" id="sv-norm-b" style="background:var(--green);width:0%"></div></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <div class="card-title" style="margin:0">Row-by-Row Binary Results</div>
+            <button class="btn btn-ghost btn-sm" onclick="dlBinary()"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table><thead><tr><th>#</th><th>Result</th><th>Confidence</th><th>Normal %</th><th>Attack %</th><th>Risk</th></tr></thead><tbody id="bin-tbody"></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- MULTI-CLASS PANEL -->
+      <div class="cls-panel" id="cls-panel-multi">
+        <div class="kpi-strip">
+          <div class="kpi"><div class="kpi-label">Total Windows</div><div class="kpi-val" style="color:var(--accent)" id="mc-total">-</div><div class="kpi-sub">individual rows</div></div>
+          <div class="kpi"><div class="kpi-label">Attack Types</div><div class="kpi-val" style="color:var(--orange)" id="mc-types">-</div><div class="kpi-sub">distinct classes</div></div>
+          <div class="kpi"><div class="kpi-label">Most Common</div><div class="kpi-val" style="color:var(--red);font-size:14px;line-height:1.3" id="mc-top">-</div></div>
+          <div class="kpi"><div class="kpi-label">Critical Alerts</div><div class="kpi-val" style="color:var(--purple)" id="mc-critical">-</div><div class="kpi-sub">DDoS, Bot, etc</div></div>
+          <div class="kpi"><div class="kpi-label">Benign</div><div class="kpi-val" style="color:var(--green)" id="mc-benign">-</div></div>
+        </div>
+        <div class="card-grid card-grid-2">
+          <div class="card"><div class="card-title">Attack Type Distribution</div><div style="position:relative;height:280px"><canvas id="mc-bar-chart"></canvas></div></div>
+          <div class="card"><div class="card-title">Class Proportions</div><div style="position:relative;height:280px"><canvas id="mc-pie-chart"></canvas></div></div>
+        </div>
+        <div class="card"><div class="card-title">Per-Class Summary</div><div class="atk-grid" id="mc-class-grid" style="margin-top:10px"></div></div>
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <div class="card-title" style="margin:0">Row-by-Row Multi-Class Results</div>
+            <button class="btn btn-ghost btn-sm" onclick="dlMulti()"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>CSV</button>
+          </div>
+          <div style="max-height:340px;overflow-y:auto">
+            <table><thead><tr><th>#</th><th>Attack Type</th><th>Severity</th><th>Confidence</th><th>Binary</th></tr></thead><tbody id="mc-tbody"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODEL -->
+  <div class="page" id="page-model">
+    <div class="page-header"><div><div class="page-title">Model and System Information</div><div class="page-sub">Architecture, datasets, and supported attack classes</div></div></div>
+    <div class="card-grid card-grid-2">
+      <div class="card">
+        <div class="card-title">Architecture</div>
+        <div class="arch-flow">
+          <div class="arch-block arch-input">Input<br/><span style="font-size:9px;opacity:.7">10x35</span></div><div class="arch-arrow">-&gt;</div>
+          <div class="arch-block arch-cnn">Conv1D x2<br/><span style="font-size:9px;opacity:.7">64-128 filters</span></div><div class="arch-arrow">-&gt;</div>
+          <div class="arch-block arch-lstm">BiLSTM x2<br/><span style="font-size:9px;opacity:.7">128-64 units</span></div><div class="arch-arrow">-&gt;</div>
+          <div class="arch-block arch-att">Attention<br/><span style="font-size:9px;opacity:.7">temporal</span></div><div class="arch-arrow">-&gt;</div>
+          <div class="arch-block arch-out">Softmax<br/><span style="font-size:9px;opacity:.7">N classes</span></div>
+        </div>
+        <div id="model-layers"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Datasets and Training</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><div class="ds-pill">CICIDS2017</div><div class="ds-pill">CICIDS2018</div></div>
+        <div id="model-meta"></div>
+      </div>
+    </div>
+    <div class="card"><div class="card-title">Supported Attack Classes</div><div id="class-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:6px"></div></div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="page" id="page-controls">
+    <div class="page-header"><div><div class="page-title">System Controls</div><div class="page-sub">Manage inference engine, alert thresholds, and simulation</div></div></div>
+    <div class="card-grid card-grid-2">
+      <div class="card">
+        <div class="card-title">Inference Engine</div>
+        <div style="display:flex;flex-direction:column;gap:16px;margin-top:4px">
+          <div class="toggle-wrap">
+            <label class="toggle"><input type="checkbox" id="ctrl-sim-toggle" onchange="toggleSim(this)"/><span class="toggle-slider"></span></label>
+            <div><div style="font-size:13px;font-weight:500">Real-time Simulation</div><div style="font-size:11px;color:var(--text3)" id="ctrl-sim-status">Stopped</div></div>
+          </div>
+          <div class="range-wrap">
+            <div class="range-header"><span class="range-label">Confidence Threshold</span><span class="range-val" id="threshold-display">50%</span></div>
+            <input type="range" id="threshold-slider" min="10" max="99" value="50" oninput="updateThreshold(this.value)" onchange="applyThreshold(this.value)"/>
+          </div>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">System Status</div><div id="sys-info-panel"></div></div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<div id="toast"><span class="toast-dot" id="toast-dot"></span><span id="toast-msg"></span></div>
+
+<script>
+var $ = function(id){ return document.getElementById(id); };
+var fmtNum = function(n){ return Number(n).toLocaleString(); };
+
+function setClock(){ $('clock').textContent = new Date().toLocaleString('en-GB',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+setInterval(setClock,1000); setClock();
+
+function showToast(msg,color){
+  $('toast-msg').textContent = msg;
+  $('toast-dot').style.background = color||'#3b82f6';
+  var t=$('toast'); t.classList.add('show');
+  setTimeout(function(){ t.classList.remove('show'); },3200);
+}
+
+// NAV
+document.querySelectorAll('.nav-item').forEach(function(el){
+  el.addEventListener('click', function(){
+    document.querySelectorAll('.nav-item').forEach(function(n){ n.classList.remove('active'); });
+    document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+    el.classList.add('active');
+    var pid = 'page-' + el.getAttribute('data-page');
+    if($(pid)) $(pid).classList.add('active');
+    var pg = el.getAttribute('data-page');
+    if(pg==='alerts') loadAlerts();
+    if(pg==='analytics') refreshAnalytics();
+    if(pg==='model') loadModelInfo();
+    if(pg==='controls') loadSysInfo();
+  });
+});
+
+var simRunning=false, sse=null, sevDonut=null, timelineChart=null;
+var atkDistChart=null, freqChart=null, alertPage=1, currentFilter='all';
+var currentDS='cicids2017', evalData={}, feedCount=0, thresholdVal=0.65;
+var binDonutChart=null, mcBarChart=null, mcPieChart=null, lastResults=null;
+var ATK_COLORS=['#ef4444','#f97316','#eab308','#22c55e','#06b6d4','#3b82f6','#a855f7','#ec4899','#14b8a6','#f59e0b','#84cc16','#0ea5e9','#8b5cf6','#f43f5e'];
+var CRIT=['DDoS','Bot','Infiltration','Heartbleed'];
+
+(async function(){
+  await fetchStatus(); initCharts(); loadAlerts(); loadEval(); loadModelInfo(); connectSSE();
+})();
+
+function connectSSE(){
+  if(sse) sse.close();
+  sse = new EventSource('/api/stream');
+  sse.onmessage = function(e){
+    var p=JSON.parse(e.data);
+    if(p.type==='tick') handleTick(p.data);
+    if(p.type==='alert') handleNewAlert(p.data);
+  };
+}
+
+function handleTick(d){
+  $('s-traffic').textContent=fmtNum(d.traffic_analyzed);
+  $('s-threats').textContent=fmtNum(d.threats_detected);
+  $('s-active').textContent=fmtNum(d.active_threats);
+  $('s-rate').textContent=d.traffic_analyzed>0?((d.threats_detected/d.traffic_analyzed)*100).toFixed(1)+'%':'-';
+  $('nav-alert-count').textContent=d.active_threats;
+  fetchStats();
+}
+
+function handleNewAlert(a){
+  var dot={critical:'dot-purple',high:'dot-red',medium:'dot-orange',low:'dot-yellow',none:'dot-green'}[a.severity]||'dot-green';
+  var row=document.createElement('div'); row.className='feed-row';
+  row.innerHTML='<span class="feed-dot '+dot+'"></span><span><strong>'+a.attack_type+'</strong></span><span style="color:var(--text2);font-size:11px">'+a.confidence+'% conf</span><span class="feed-time">'+new Date(a.timestamp).toLocaleTimeString()+'</span>';
+  var strip=$('feed-strip'); strip.prepend(row); feedCount++; $('feed-count').textContent=feedCount+' events';
+  while(strip.children.length>30) strip.removeChild(strip.lastChild);
+  var activeNav=document.querySelector('.nav-item.active');
+  if(activeNav && activeNav.getAttribute('data-page')==='alerts') prependAlertCard(a);
+}
+
+async function fetchStatus(){
+  try{
+    var r=await fetch('/api/status'); var d=await r.json();
+    $('sys-label').textContent=d.sim_running?'Monitoring Active':(d.model_loaded?'Model Ready':'Simulation Mode');
+    $('sys-dot').className='dot'+(d.sim_running?' pulse':'')+(d.model_loaded?'':' red');
+    simRunning=d.sim_running; updateSimUI(); thresholdVal=d.threshold;
+    var pct=Math.round(thresholdVal*100); $('threshold-slider').value=pct; $('threshold-display').textContent=pct+'%';
+  }catch(e){}
+}
+
+async function fetchStats(){
+  try{
+    var r=await fetch('/api/stats'); var d=await r.json();
+    updateSevBars(d.severity_counts); updateSevDonut(d.severity_counts); updateTimeline(d.timeline);
+    var an=document.querySelector('.nav-item.active');
+    if(an && an.getAttribute('data-page')==='analytics') updateAtkDist(d.attack_distribution);
+  }catch(e){}
+}
+
+async function loadAlerts(){
+  alertPage=1;
+  try{
+    var r=await fetch('/api/alerts?page=1&limit=50'); var d=await r.json();
+    renderAlerts(d.alerts); $('alert-list-title').textContent=d.total+' total alerts';
+    $('alert-load-more').style.display=d.total>50?'block':'none';
+  }catch(e){}
+}
+async function loadMoreAlerts(){ alertPage++; try{ var r=await fetch('/api/alerts?page='+alertPage+'&limit=50'); var d=await r.json(); appendAlerts(d.alerts); }catch(e){} }
+async function clearAlerts(){ await fetch('/api/alerts/clear',{method:'POST'}); $('alert-list').innerHTML='<div style="text-align:center;padding:30px;color:var(--text3)">No alerts</div>'; $('alert-list-title').textContent='0 total alerts'; showToast('Cleared','#22c55e'); }
+async function ackAlert(id,btn){ await fetch('/api/alerts/'+id+'/ack',{method:'POST'}); var item=btn.closest('.alert-item'); item.style.opacity='0.4'; item.style.pointerEvents='none'; showToast('Acknowledged','#22c55e'); }
+async function loadEval(){ try{ var r=await fetch('/api/evaluation'); evalData=await r.json(); renderEvalDS(currentDS); }catch(e){} }
+async function loadModelInfo(){ try{ var r=await fetch('/api/model_info'); var d=await r.json(); renderModelInfo(d); }catch(e){} }
+async function loadSysInfo(){ try{ var r=await fetch('/api/status'); var d=await r.json(); renderSysInfo(d); }catch(e){} }
+
+async function startSim(){ await fetch('/api/simulate/start',{method:'POST'}); simRunning=true; updateSimUI(); $('sys-dot').className='dot pulse'; $('sys-label').textContent='Monitoring Active'; showToast('Monitoring started','#22c55e'); }
+async function stopSim(){ await fetch('/api/simulate/stop',{method:'POST'}); simRunning=false; updateSimUI(); $('sys-dot').className='dot'; $('sys-label').textContent='Monitoring Paused'; showToast('Monitoring stopped','#eab308'); }
+function toggleSim(cb){ if(cb.checked) startSim(); else stopSim(); }
+function updateSimUI(){ $('dash-start-btn').style.display=simRunning?'none':''; $('dash-stop-btn').style.display=simRunning?'':'none'; $('ctrl-sim-toggle').checked=simRunning; $('ctrl-sim-status').textContent=simRunning?'Running':'Stopped'; $('ctrl-sim-status').style.color=simRunning?'var(--green)':'var(--text3)'; }
+function updateThreshold(v){ $('threshold-display').textContent=v+'%'; }
+async function applyThreshold(v){ thresholdVal=v/100; await fetch('/api/threshold',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({threshold:thresholdVal})}); showToast('Threshold: '+v+'%','#3b82f6'); }
+
+function updateSevBars(sc){
+  var total=Object.values(sc).reduce(function(a,b){return a+b;},0)||1;
+  ['critical','high','medium','low'].forEach(function(s){ var n=sc[s]||0; $('sev-'+s+'-bar').style.width=((n/total)*100)+'%'; $('sev-'+s+'-n').textContent=n; });
+}
+function updateSevDonut(sc){ if(!sevDonut) return; sevDonut.data.datasets[0].data=[sc.critical||0,sc.high||0,sc.medium||0,sc.low||0]; sevDonut.update('none'); }
+function updateTimeline(tl){ if(!timelineChart||!tl||!tl.length) return; timelineChart.data.labels=tl.map(function(t){return t.ts;}); timelineChart.data.datasets[0].data=tl.map(function(t){return t.count;}); timelineChart.update('none'); }
+function updateAtkDist(dist){ if(!atkDistChart) return; var e=Object.entries(dist).sort(function(a,b){return b[1]-a[1];}); atkDistChart.data.labels=e.map(function(x){return x[0];}); atkDistChart.data.datasets[0].data=e.map(function(x){return x[1];}); atkDistChart.data.datasets[0].backgroundColor=e.map(function(_,i){return ATK_COLORS[i%ATK_COLORS.length];}); atkDistChart.update('none'); }
+
+function initCharts(){
+  Chart.defaults.color='#7a8fba'; Chart.defaults.borderColor='#1f2d45'; Chart.defaults.font={family:'Inter,sans-serif',size:11};
+  sevDonut=new Chart($('sev-donut'),{type:'doughnut',data:{labels:['Critical','High','Medium','Low'],datasets:[{data:[0,0,0,0],backgroundColor:['#a855f7','#ef4444','#f97316','#eab308'],borderWidth:0,hoverOffset:6}]},options:{responsive:true,maintainAspectRatio:false,cutout:'72%',plugins:{legend:{position:'right',labels:{boxWidth:10,padding:10}}}}});
+  timelineChart=new Chart($('timeline-chart'),{type:'line',data:{labels:[],datasets:[{label:'Threats/min',data:[],borderColor:'#ef4444',backgroundColor:'rgba(239,68,68,.08)',fill:true,tension:0.4,pointRadius:3,pointBackgroundColor:'#ef4444',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(255,255,255,.04)'}},y:{beginAtZero:true,grid:{color:'rgba(255,255,255,.04)'},ticks:{stepSize:1}}}}});
+  atkDistChart=new Chart($('atk-dist-chart'),{type:'bar',data:{labels:[],datasets:[{label:'Count',data:[],backgroundColor:ATK_COLORS,borderRadius:4,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,grid:{color:'rgba(255,255,255,.04)'}},y:{grid:{display:false}}}}});
+  freqChart=new Chart($('freq-chart'),{type:'line',data:{labels:[],datasets:[{label:'Events/min',data:[],borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.08)',fill:true,tension:0.35,pointRadius:2,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(255,255,255,.04)'}},y:{beginAtZero:true,grid:{color:'rgba(255,255,255,.04)'}}}}});
+}
+
+function filterAlerts(btn,f){ document.querySelectorAll('.filter-btn').forEach(function(b){b.classList.remove('active');}); btn.classList.add('active'); currentFilter=f; loadAlerts(); }
+function renderAlerts(alerts){ var list=$('alert-list'); list.innerHTML=''; if(!alerts.length){list.innerHTML='<div style="text-align:center;padding:40px;color:var(--text3)">No alerts yet.</div>';return;} var filtered=currentFilter==='all'?alerts:alerts.filter(function(a){return a.severity===currentFilter;}); filtered.forEach(function(a){list.appendChild(makeAlertCard(a));}); }
+function appendAlerts(alerts){ var list=$('alert-list'); alerts.forEach(function(a){list.appendChild(makeAlertCard(a));}); }
+function prependAlertCard(a){ var list=$('alert-list'); if(list.firstChild) list.insertBefore(makeAlertCard(a),list.firstChild); }
+function makeAlertCard(a){ var el=document.createElement('div'); el.className='alert-item sev-'+a.severity; el.innerHTML='<span class="alert-badge badge-'+a.severity+'">'+a.severity+'</span><div class="alert-body"><div class="alert-type">'+a.attack_type+'</div><div class="alert-meta"><span>'+a.confidence+'% conf</span><span>'+new Date(a.timestamp).toLocaleString()+'</span></div></div><button class="alert-ack-btn" onclick="ackAlert(\''+a.id+'\',this)">ACK</button>'; return el; }
+
+async function refreshAnalytics(){ var r=await fetch('/api/stats'); var d=await r.json(); updateAtkDist(d.attack_distribution); if(d.timeline&&d.timeline.length){freqChart.data.labels=d.timeline.map(function(t){return t.ts;});freqChart.data.datasets[0].data=d.timeline.map(function(t){return t.count;});freqChart.update('none');} if(!Object.keys(evalData).length) await loadEval(); renderEvalDS(currentDS); }
+function switchDS(btn,ds){ document.querySelectorAll('.ds-tab-btn').forEach(function(b){b.classList.remove('active');}); btn.classList.add('active'); currentDS=ds; renderEvalDS(ds); }
+function renderEvalDS(ds){ var d=evalData[ds]; if(!d) return; var h='<div class="card-grid card-grid-4" style="margin-bottom:16px"><div class="stat-card"><div class="stat-label">Accuracy</div><div class="stat-value green">'+((d.accuracy||0)*100).toFixed(2)+'%</div></div><div class="stat-card"><div class="stat-label">Precision</div><div class="stat-value blue">'+((d.precision||0)*100).toFixed(2)+'%</div></div><div class="stat-card"><div class="stat-label">Recall</div><div class="stat-value yellow">'+((d.recall||0)*100).toFixed(2)+'%</div></div><div class="stat-card"><div class="stat-label">F1-Score</div><div class="stat-value purple">'+((d.f1||0)*100).toFixed(2)+'%</div></div></div>'; if(d.class_metrics){h+='<table><thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody>'; d.class_metrics.forEach(function(m){h+='<tr><td>'+m.name+'</td><td style="font-family:var(--font-mono)">'+((m.precision||0)*100).toFixed(0)+'%</td><td style="font-family:var(--font-mono)">'+((m.recall||0)*100).toFixed(0)+'%</td><td style="font-family:var(--font-mono)">'+((m.f1||0)*100).toFixed(0)+'%</td></tr>';}); h+='</tbody></table>';} $('eval-content').innerHTML=h; }
+function renderModelInfo(d){ if(!d) return; $('model-layers').innerHTML=(d.layers||[]).map(function(l){return '<div class="metric-row"><span class="metric-name">'+l.name+'</span><span class="metric-val green" style="font-size:11px">'+l.detail+'</span></div>';}).join(''); $('model-meta').innerHTML='<div class="metric-row"><span class="metric-name">Optimizer</span><span class="metric-val" style="font-size:11px">'+(d.optimizer||'')+'</span></div><div class="metric-row"><span class="metric-name">Regularization</span><span class="metric-val" style="font-size:11px">'+(d.regularization||'')+'</span></div>'; $('class-grid').innerHTML=(d.attack_classes||[]).map(function(c){return '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--surface2);border-radius:6px;font-size:12px"><span style="width:7px;height:7px;border-radius:50%;background:var(--accent);flex-shrink:0;display:inline-block"></span>'+c+'</div>';}).join(''); }
+function renderSysInfo(d){ if(!d) return; $('sys-info-panel').innerHTML='<div class="metric-row"><span class="metric-name">Model Loaded</span><span class="metric-val '+(d.model_loaded?'green':'red')+'">'+(d.model_loaded?'Yes':'No - Simulation Mode')+'</span></div><div class="metric-row"><span class="metric-name">Device</span><span class="metric-val" style="font-size:12px">'+d.device+'</span></div><div class="metric-row"><span class="metric-name">Simulation</span><span class="metric-val '+(d.sim_running?'green':'')+'">'+d.sim_running+'</span></div><div class="metric-row"><span class="metric-name">Threshold</span><span class="metric-val blue">'+Math.round(d.threshold*100)+'%</span></div>'; }
+
+// FILE UPLOAD
+var uploadedFile=null;
+var uz=$('upload-zone');
+uz.addEventListener('dragover',function(e){e.preventDefault();uz.classList.add('dragover');});
+uz.addEventListener('dragleave',function(){uz.classList.remove('dragover');});
+uz.addEventListener('drop',function(e){ e.preventDefault(); uz.classList.remove('dragover'); if(e.dataTransfer.files[0]) handleFile({target:{files:e.dataTransfer.files}}); });
+
+function fmtBytes(b){ if(b<1024) return b+'B'; if(b<1048576) return (b/1024).toFixed(1)+' KB'; return (b/1048576).toFixed(1)+' MB'; }
+function fmtSecs(s){ if(s<60) return Math.ceil(s)+'s'; return Math.floor(s/60)+'m '+Math.ceil(s%60)+'s'; }
+
+function handleFile(e){
+  var f=e.target.files[0]; if(!f) return;
+  if(!f.name.endsWith('.csv')){showToast('CSV only','#ef4444');return;}
+  uploadedFile=f;
+  $('upload-fname').textContent=f.name;
+  $('upload-fsize').textContent=fmtBytes(f.size);
+  $('file-info-row').style.display='block';
+  $('upload-results').style.display='none';
+  $('progress-section').style.display='none';
+}
+
+function resetUpload(){
+  uploadedFile=null;
+  $('upload-results').style.display='none';
+  $('file-info-row').style.display='none';
+  $('progress-section').style.display='none';
+  $('reset-btn').style.display='none';
+  $('file-input').value='';
+  showToast('Ready','#3b82f6');
+}
+
+function runPredict(){
+  if(!uploadedFile){showToast('No file selected','#ef4444');return;}
+  $('run-btn').disabled=true;
+  $('run-btn').style.opacity='0.5';
+  $('progress-section').style.display='block';
+
+  var startTime=Date.now(), elapsedTimer=null;
+
+  // Elapsed counter
+  elapsedTimer=setInterval(function(){
+    var sec=((Date.now()-startTime)/1000).toFixed(0);
+    $('prog-elapsed').textContent='Elapsed: '+sec+'s';
+  },1000);
+
+  // Stages
+  var stages=['Uploading file...','Processing CSV...','Running inference...','Building results...'];
+  var stageIdx=0;
+
+  function setStage(i,pct){
+    stageIdx=i;
+    $('prog-stage').textContent=stages[i];
+    $('prog-bar').style.background=i>=2?'linear-gradient(90deg,var(--green),var(--accent))':'linear-gradient(90deg,var(--accent),var(--purple))';
+  }
+
+  // XHR for real upload progress
+  var xhr=new XMLHttpRequest();
+  var lastLoaded=0, lastTime=Date.now();
+
+  xhr.upload.addEventListener('progress',function(e){
+    if(!e.lengthComputable) return;
+    var pct=Math.round((e.loaded/e.total)*100);
+    var now=Date.now();
+    var dt=(now-lastTime)/1000;
+    var speed=dt>0?(e.loaded-lastLoaded)/dt:0;
+    lastLoaded=e.loaded; lastTime=now;
+    var remaining=speed>0?(e.total-e.loaded)/speed:0;
+
+    // Update bar to 80% during upload phase
+    var barPct=Math.round(pct*0.80);
+    $('prog-bar').style.width=barPct+'%';
+    $('prog-pct').textContent=barPct+'%';
+    $('prog-loaded').textContent=fmtBytes(e.loaded);
+    $('prog-total').textContent=fmtBytes(e.total);
+    $('prog-speed').textContent=fmtBytes(Math.round(speed))+'/s';
+    $('prog-eta').textContent=pct<100?fmtSecs(remaining):'Processing...';
+
+    if(pct<100) setStage(0);
+    else { setStage(2); $('prog-bar').style.width='85%'; $('prog-pct').textContent='85%'; $('prog-eta').textContent='Inferring...'; }
+  });
+
+  xhr.addEventListener('load',function(){
+    clearInterval(elapsedTimer);
+    $('prog-bar').style.width='100%';
+    $('prog-pct').textContent='100%';
+    $('prog-stage').textContent='Complete!';
+    $('prog-eta').textContent='Done';
+    $('prog-spinner').style.borderTopColor='var(--green)';
+
+    try{
+      var d=JSON.parse(xhr.responseText);
+      if(d.error){showToast('Error: '+d.error,'#ef4444'); resetProgUI(); return;}
+      lastResults=d;
+      renderBinary(d); renderMulti(d);
+      setTimeout(function(){
+        $('upload-results').style.display='block';
+        $('reset-btn').style.display='';
+        $('progress-section').style.display='none';
+        showToast('Done - '+d.attack_windows+' attacks in '+d.total_windows+' windows','#22c55e');
+        resetProgUI();
+      },600);
+    }catch(ex){ showToast('Parse error: '+ex.message,'#ef4444'); resetProgUI(); }
+  });
+
+  xhr.addEventListener('error',function(){ clearInterval(elapsedTimer); showToast('Upload failed','#ef4444'); resetProgUI(); });
+  xhr.addEventListener('abort',function(){ clearInterval(elapsedTimer); showToast('Cancelled','#eab308'); resetProgUI(); });
+
+  var fd=new FormData(); fd.append('file',uploadedFile);
+  xhr.open('POST','/api/predict'); xhr.send(fd);
+}
+
+function resetProgUI(){
+  $('run-btn').disabled=false;
+  $('run-btn').style.opacity='1';
+}
+
+function switchClsTab(tab){
+  document.querySelectorAll('.cls-tab').forEach(function(t){t.classList.remove('active');});
+  document.querySelectorAll('.cls-panel').forEach(function(p){p.classList.remove('active');});
+  $('tab-'+tab).classList.add('active'); $('cls-panel-'+tab).classList.add('active');
+}
+
+function renderBinary(d){
+  var R=d.results, T=d.total_windows, A=d.attack_windows, N=d.normal_windows;
+  var hr=R.filter(function(r){return r.is_attack&&r.confidence>=95;}).length;
+  $('bin-total').textContent=fmtNum(T); $('bin-normal').textContent=fmtNum(N); $('bin-normal-pct').textContent=T?((N/T)*100).toFixed(1)+'% of total':'-';
+  $('bin-attack').textContent=fmtNum(A); $('bin-attack-pct').textContent=T?((A/T)*100).toFixed(1)+'% of total':'-';
+  $('bin-conf').textContent=d.avg_confidence+'%'; $('bin-highrisk').textContent=fmtNum(hr);
+  $('bin-donut-pct').textContent=T?((A/T)*100).toFixed(1)+'%':'-';
+
+  var svH=0,svM=0,svL=0,svN=0;
+  R.forEach(function(r){ if(!r.is_attack){svN++;return;} if(r.severity==='critical'||r.severity==='high')svH++; else if(r.severity==='medium')svM++; else svL++; });
+  var mx=Math.max(svH,svM,svL,svN,1);
+  $('sv-high-v').textContent=fmtNum(svH); $('sv-high-b').style.width=((svH/mx)*100)+'%';
+  $('sv-med-v').textContent=fmtNum(svM);  $('sv-med-b').style.width=((svM/mx)*100)+'%';
+  $('sv-low-v').textContent=fmtNum(svL);  $('sv-low-b').style.width=((svL/mx)*100)+'%';
+  $('sv-norm-v').textContent=fmtNum(svN); $('sv-norm-b').style.width=((svN/mx)*100)+'%';
+
+  if(binDonutChart) binDonutChart.destroy();
+  binDonutChart=new Chart($('bin-donut-chart'),{type:'doughnut',data:{labels:['Normal','Attack'],datasets:[{data:[N,A],backgroundColor:['#22c55e','#ef4444'],borderWidth:3,borderColor:'#0f1420',hoverOffset:8}]},options:{responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{color:'#7a8fba',boxWidth:11,padding:12,font:{size:11}}}}}});
+
+  var BL=['<50','50-60','60-70','70-80','80-90','90-95','95+'];
+  var aB=[0,0,0,0,0,0,0],nB=[0,0,0,0,0,0,0];
+  R.forEach(function(r){ var c=r.confidence,bi=c<50?0:c<60?1:c<70?2:c<80?3:c<90?4:c<95?5:6; if(r.is_attack)aB[bi]++;else nB[bi]++; });
+  var mxB=Math.max.apply(null,aB.map(function(v,i){return v+nB[i];}))||1;
+  var hH='',lH='';
+  for(var i=0;i<7;i++){
+    var tot=aB[i]+nB[i],h=Math.max((tot/mxB)*72,tot>0?3:0);
+    var aH=tot>0?((aB[i]/tot)*h):0,nH=tot>0?((nB[i]/tot)*h):0;
+    hH+='<div class="conf-bin-wrap"><div class="conf-tip">'+BL[i]+'%: '+tot+' ('+aB[i]+' atk)</div><div style="position:relative;height:'+h+'px"><div style="position:absolute;bottom:0;left:0;right:0;height:'+nH+'px;background:var(--green);border-radius:3px 3px 0 0"></div><div style="position:absolute;bottom:'+nH+'px;left:0;right:0;height:'+aH+'px;background:var(--red);border-radius:3px 3px 0 0"></div></div></div>';
+    lH+='<div class="conf-bin-label">'+BL[i]+'</div>';
+  }
+  $('bin-conf-hist').innerHTML=hH; $('bin-conf-labels').innerHTML=lH;
+
+  var tb=$('bin-tbody');
+  tb.innerHTML=R.slice(0,300).map(function(r,i){
+    var rc=r.is_attack?(r.confidence>=95?'var(--purple)':r.confidence>=80?'var(--red)':'var(--orange)'):'var(--green)';
+    var rl=r.is_attack?(r.confidence>=95?'HIGH RISK':r.confidence>=80?'MEDIUM':'LOW'):'NORMAL';
+    var nP=r.is_attack?(100-r.confidence).toFixed(1):r.confidence.toFixed(1);
+    var aP=r.is_attack?r.confidence.toFixed(1):(100-r.confidence).toFixed(1);
+    return '<tr><td style="color:var(--text3)">'+(i+1)+'</td><td><span style="color:'+(r.is_attack?'var(--red)':'var(--green)')+';font-weight:600">'+(r.is_attack?'Attack':'Normal')+'</span></td><td><div style="display:flex;align-items:center;gap:7px"><div class="progress" style="width:54px"><div class="progress-fill" style="width:'+r.confidence+'%;background:'+(r.is_attack?'var(--red)':'var(--green)')+'"></div></div><span style="font-family:var(--font-mono);font-size:11px">'+r.confidence+'%</span></div></td><td style="font-family:var(--font-mono);font-size:11px">'+nP+'%</td><td style="font-family:var(--font-mono);font-size:11px">'+aP+'%</td><td><span style="color:'+rc+';font-size:10px;font-weight:700">'+rl+'</span></td></tr>';
+  }).join('');
+  if(R.length>300) tb.innerHTML+='<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:12px">Showing 300 of '+R.length+' rows</td></tr>';
+}
+
+function renderMulti(d){
+  var R=d.results, T=d.total_windows, tc={};
+  R.forEach(function(r){ var t=r.attack_type||'BENIGN'; tc[t]=(tc[t]||0)+1; });
+  var sorted=Object.entries(tc).sort(function(a,b){return b[1]-a[1];});
+  var atkT=sorted.filter(function(e){return e[0]!=='BENIGN';});
+  var ben=tc['BENIGN']||0, crit=CRIT.reduce(function(s,t){return s+(tc[t]||0);},0);
+  $('mc-total').textContent=fmtNum(T); $('mc-types').textContent=atkT.length;
+  $('mc-top').textContent=atkT[0]?atkT[0][0]:'None'; $('mc-critical').textContent=fmtNum(crit); $('mc-benign').textContent=fmtNum(ben);
+
+  var bL=sorted.map(function(e){return e[0];}), bD=sorted.map(function(e){return e[1];});
+  var bC=sorted.map(function(e,i){return CRIT.indexOf(e[0])>=0?'#a855f7':e[0]==='BENIGN'?'#22c55e':ATK_COLORS[i%ATK_COLORS.length];});
+  if(mcBarChart) mcBarChart.destroy();
+  mcBarChart=new Chart($('mc-bar-chart'),{type:'bar',data:{labels:bL,datasets:[{label:'Count',data:bD,backgroundColor:bC,borderRadius:4,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#7a8fba',font:{size:10}}},y:{grid:{display:false},ticks:{color:'#c9d6f0',font:{size:10}}}}}});
+
+  if(mcPieChart) mcPieChart.destroy();
+  var pT=sorted.slice(0,8), pO=sorted.slice(8).reduce(function(s,e){return s+e[1];},0);
+  var pL=pT.map(function(e){return e[0];}), pD=pT.map(function(e){return e[1];});
+  if(pO>0){pL.push('Other');pD.push(pO);}
+  mcPieChart=new Chart($('mc-pie-chart'),{type:'doughnut',data:{labels:pL,datasets:[{data:pD,backgroundColor:pL.map(function(k,i){return CRIT.indexOf(k)>=0?'#a855f7':k==='BENIGN'?'#22c55e':ATK_COLORS[i%ATK_COLORS.length];}),borderWidth:2,borderColor:'#0f1420',hoverOffset:8}]},options:{responsive:true,maintainAspectRatio:false,cutout:'45%',plugins:{legend:{position:'right',labels:{color:'#7a8fba',boxWidth:10,padding:8,font:{size:10}}}}}});
+
+  var mxC=sorted[0]?sorted[0][1]:1;
+  $('mc-class-grid').innerHTML=sorted.map(function(e,i){ var k=e[0],v=e[1],isCrit=CRIT.indexOf(k)>=0,color=isCrit?'#a855f7':k==='BENIGN'?'#22c55e':ATK_COLORS[i%ATK_COLORS.length]; return '<div class="atk-card" style="border-left:3px solid '+color+'"><div class="atk-card-top"><div class="atk-name">'+k+'</div><div class="atk-count" style="color:'+color+'">'+fmtNum(v)+'</div></div><div class="atk-bar-track"><div class="atk-bar-fill" style="width:'+((v/mxC)*100)+'%;background:'+color+'"></div></div><div class="atk-pct">'+((v/T)*100).toFixed(1)+'% of total'+(isCrit?' - critical':'')+'</div></div>'; }).join('');
+
+  var mt=$('mc-tbody');
+  mt.innerHTML=R.slice(0,300).map(function(r,i){ var sc={critical:'var(--purple)',high:'var(--red)',medium:'var(--orange)',low:'var(--yellow)',none:'var(--green)'}[r.severity]||'var(--text2)'; var tc2=CRIT.indexOf(r.attack_type)>=0?'var(--purple)':r.attack_type==='BENIGN'?'var(--green)':'var(--orange)'; return '<tr><td style="color:var(--text3)">'+(i+1)+'</td><td><strong style="color:'+tc2+'">'+r.attack_type+'</strong></td><td><span class="alert-badge badge-'+r.severity+'" style="font-size:10px">'+r.severity+'</span></td><td><div style="display:flex;align-items:center;gap:7px"><div class="progress" style="width:54px"><div class="progress-fill" style="width:'+r.confidence+'%;background:'+sc+'"></div></div><span style="font-family:var(--font-mono);font-size:11px">'+r.confidence+'%</span></div></td><td><span style="color:'+(r.is_attack?'var(--red)':'var(--green)')+';font-size:11px">'+(r.is_attack?'Attack':'Normal')+'</span></td></tr>'; }).join('');
+  if(R.length>300) mt.innerHTML+='<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:12px">Showing 300 of '+R.length+' rows</td></tr>';
+}
+
+function dlCSV(csv,name){ var b=new Blob([csv],{type:'text/csv'}),url=URL.createObjectURL(b),a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url); }
+function dlBinary(){ if(!lastResults) return; var csv='Window,Result,Confidence,Normal%,Attack%,Risk\n'; lastResults.results.forEach(function(r,i){ var nP=r.is_attack?(100-r.confidence).toFixed(1):r.confidence.toFixed(1),aP=r.is_attack?r.confidence.toFixed(1):(100-r.confidence).toFixed(1),risk=r.is_attack?(r.confidence>=95?'HIGH RISK':r.confidence>=80?'MEDIUM':'LOW'):'NORMAL'; csv+=(i+1)+','+(r.is_attack?'Attack':'Normal')+','+r.confidence+','+nP+','+aP+','+risk+'\n'; }); dlCSV(csv,'binary_results.csv'); }
+function dlMulti(){ if(!lastResults) return; var csv='Window,Attack Type,Severity,Confidence,Binary\n'; lastResults.results.forEach(function(r,i){ csv+=(i+1)+','+r.attack_type+','+r.severity+','+r.confidence+','+(r.is_attack?'Attack':'Normal')+'\n'; }); dlCSV(csv,'multiclass_results.csv'); }
+
+setInterval(fetchStats,3000);
+</script>
+</body>
+</html>
